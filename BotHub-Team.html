@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot Hub Team</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1117; --bg2:#151824; --panel:#1a1d2a; --panel2:#222637; --ink:#e9ebf2; --muted:#8d93a8; --line:#2c3146;
+  --accent:#ff7a3d; --ok:#3ddc97; --err:#ff6b6b; --code:#11131c;
+  --dot:rgba(255,255,255,.06);
+}
+:root[data-theme="light"]{
+  --bg:#eef0f5; --bg2:#e6e9f0; --panel:#ffffff; --panel2:#f4f5f9; --ink:#171a24; --muted:#636a80; --line:#d9dce6;
+  --code:#f0f1f5; --dot:rgba(0,0,0,.07);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ color-scheme:dark } }
+:root[data-theme="dark"]{ color-scheme:dark }
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14.5px/1.6 "IBM Plex Sans Thai",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+
+header.top{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#ffb15c,#ff5a2a);display:grid;place-items:center;color:#fff;font-weight:700}
+.brand b{display:block;line-height:1.1}.brand small{color:var(--muted);font-size:12px}
+.tabs{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;margin-left:8px}
+.tabs button{border:0;background:none;padding:5px 14px;border-radius:7px;color:var(--muted)}
+.tabs button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.spacer{flex:1}
+.tbtn{border:1px solid var(--line);background:var(--panel2);border-radius:9px;padding:6px 12px;font-size:13px}
+.tbtn:hover{border-color:var(--accent)}
+
+.wrap{flex:1;display:flex;min-height:0}
+.stage{flex:1;position:relative;min-width:0;overflow:hidden;background:var(--bg)}
+
+/* ---------- flow view ---------- */
+#flow{position:absolute;inset:0;overflow:auto;background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:22px 22px}
+#flowInner{position:relative;width:1250px;height:760px}
+#edges{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.edge{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:4 6}
+.edge.active{stroke:var(--c);stroke-width:2.5;animation:flow .6s linear infinite;filter:drop-shadow(0 0 4px var(--c))}
+.edge.done{stroke:var(--c);opacity:.55;stroke-dasharray:none}
+@keyframes flow{to{stroke-dashoffset:-20}}
+.elabel{position:absolute;transform:translate(-50%,-50%);font-size:11px;padding:1px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:#a99bff;white-space:nowrap;pointer-events:none}
+.node{position:absolute;width:250px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 13px;cursor:grab;user-select:none;touch-action:none;
+  box-shadow:0 0 0 1px transparent,0 8px 24px rgba(0,0,0,.25);border-top:2px solid var(--c);transition:box-shadow .3s}
+.node:active{cursor:grabbing}
+.node .hd{display:flex;align-items:center;gap:10px}
+.av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--c);border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.node b{display:block;font-size:14.5px;line-height:1.2}
+.node small{display:block;color:var(--muted);font-size:11.5px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+.node .st{margin-top:9px;padding-top:7px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.node .st i{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.node.working{box-shadow:0 0 0 1px var(--c),0 0 26px color-mix(in srgb,var(--c) 45%,transparent)}
+.node.working .st i{background:var(--c);animation:pulse 1s infinite}
+.node.done .st i{background:var(--ok)}
+.node.error .st i{background:var(--err)}
+.node.off{opacity:.45}
+.node .port{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid var(--c);transform:translateY(-50%)}
+.node .port.l{left:-6px}.node .port.r{right:-6px}
+@keyframes pulse{50%{opacity:.25}}
+
+/* ---------- orbit view ---------- */
+#orbit{position:absolute;inset:0;display:none;overflow:hidden;
+  background:radial-gradient(ellipse at 25% 20%,rgba(120,90,220,.45),transparent 55%),radial-gradient(ellipse at 85% 80%,rgba(40,140,170,.35),transparent 55%),linear-gradient(160deg,#141633,#0b0d1c 70%)}
+#stars{position:absolute;inset:0}
+#orbitSvg{position:absolute;inset:0;width:100%;height:100%}
+#orbitSvg ellipse{fill:none;stroke:rgba(255,255,255,.13);stroke-width:1}
+.sun{position:absolute;z-index:2;width:120px;height:120px;border-radius:50%;transform:translate(-50%,-50%);cursor:pointer;
+  background:radial-gradient(circle at 40% 38%,#fff6d8,#ffc35a 30%,#ff7a2a 62%,#d9480f);
+  box-shadow:0 0 50px 18px rgba(255,150,60,.55),0 0 140px 50px rgba(255,120,40,.25)}
+.sun::before{content:"";position:absolute;inset:-60px;border-radius:50%;background:repeating-conic-gradient(rgba(255,200,120,.16) 0 4deg,transparent 4deg 14deg);
+  -webkit-mask:radial-gradient(circle,transparent 58px,#000 60px,transparent 120px);mask:radial-gradient(circle,transparent 58px,#000 60px,transparent 120px);animation:spin 40s linear infinite}
+.sun.working{animation:sunpulse 1.4s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes sunpulse{50%{box-shadow:0 0 70px 30px rgba(255,170,70,.75),0 0 180px 70px rgba(255,120,40,.35)}}
+.planet{position:absolute;transform:translate(-50%,-50%);text-align:center;cursor:pointer;width:160px}
+.planet .ball{width:52px;height:52px;margin:0 auto;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff9,transparent 35%),radial-gradient(circle at 50% 50%,var(--c),color-mix(in srgb,var(--c) 40%,#000));
+  box-shadow:0 0 18px 4px color-mix(in srgb,var(--c) 45%,transparent),inset -8px -10px 18px rgba(0,0,0,.45)}
+.planet.working .ball{animation:glow 1s ease-in-out infinite}
+.planet.done .ball{outline:2px solid var(--ok);outline-offset:4px}
+.planet.off{opacity:.35}
+@keyframes glow{50%{box-shadow:0 0 34px 12px color-mix(in srgb,var(--c) 75%,transparent),inset -8px -10px 18px rgba(0,0,0,.45)}}
+.planet b,.sunlabel b{display:block;color:#fff;font-size:13.5px;margin-top:6px;text-shadow:0 1px 6px #000}
+.planet small,.sunlabel small{display:block;color:rgba(255,255,255,.6);font-size:11px;line-height:1.3;text-shadow:0 1px 6px #000}
+.sunlabel{position:absolute;transform:translate(-50%,0);text-align:center;pointer-events:none;width:200px}
+.legend{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap}
+.legend span{font-size:11.5px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.8)}
+.legend i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:6px}
+
+/* ---------- side panel ---------- */
+aside{width:400px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.ph{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.ph select{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:13px}
+.feed{flex:1;overflow:auto;padding:14px}
+.hello{color:var(--muted);text-align:center;margin-top:30px}
+.hello h3{color:var(--ink);margin:0 0 6px;font-size:18px}
+.starters{display:grid;gap:8px;margin-top:16px;text-align:left}
+.starters button{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:9px 12px;font-size:13px;text-align:left}
+.starters button:hover{border-color:var(--accent)}
+.msg{margin-bottom:12px}
+.who{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.who i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.who b{color:var(--c)}
+.bubble{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;word-break:break-word}
+.bubble.me{background:var(--ink);color:var(--bg);border:0}
+.plan li{margin-bottom:4px}
+details.res{border:1px solid var(--line);border-left:3px solid var(--c);border-radius:10px;margin-bottom:8px;background:var(--panel2)}
+details.res summary{padding:8px 12px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:8px;list-style:none}
+details.res summary::-webkit-details-marker{display:none}
+details.res summary b{color:var(--c)}
+details.res summary .tk{flex:1;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+details.res .body{padding:0 12px 10px;border-top:1px solid var(--line);padding-top:8px}
+.final{border:1px solid var(--accent);border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--panel));padding:11px 13px}
+.final .who b{color:var(--accent)}
+.mini{border:0;background:none;color:var(--muted);font-size:12px;padding:0 4px;margin-left:auto}
+.mini:hover{color:var(--accent)}
+.body p{margin:0 0 .6em}.body p:last-child{margin:0}
+.body ul,.body ol{margin:0 0 .6em;padding-left:1.3em}
+.body h4{margin:.5em 0 .25em;font-size:14.5px}
+.body code{font-family:"JetBrains Mono",monospace;font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:5px}
+.body pre{background:var(--code);padding:9px 11px;border-radius:8px;overflow:auto}
+.body pre code{background:none;padding:0}
+.err{color:var(--err)}
+.dots{display:inline-flex;gap:4px;vertical-align:middle}.dots span{width:6px;height:6px;border-radius:50%;background:var(--c,var(--accent));animation:pulse 1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+.composer{padding:10px 12px 12px;border-top:1px solid var(--line)}
+.box{display:flex;gap:8px;align-items:flex-end;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:7px 7px 7px 12px}
+.box:focus-within{border-color:var(--accent)}
+.box textarea{flex:1;border:0;outline:0;background:transparent;resize:none;max-height:160px;padding:5px 0}
+.send{background:var(--accent);border:0;color:#fff;border-radius:10px;padding:8px 16px;font-weight:600}
+.send:disabled{opacity:.4;cursor:default}
+.hint{color:var(--muted);font-size:11.5px;margin-top:5px;text-align:center}
+
+.madechip{display:inline-block;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:4px 10px;font-size:12.5px;margin:2px 0 6px;color:var(--accent)}
+.drawing{color:var(--muted)}
+.gallery{display:grid;gap:12px}
+.made{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel2)}
+.made img{display:block;width:100%;height:auto;background:#fff}
+.made iframe{display:block;width:100%;height:340px;border:0;background:#fff}
+.made figcaption{display:flex;align-items:center;gap:6px;padding:7px 10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.made figcaption span{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.made figcaption button{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:3px 9px;font-size:12px}
+.made figcaption button:hover{border-color:var(--accent);color:var(--accent)}
+.retry{text-align:center;margin:6px 0 12px}
+.tbl{overflow-x:auto;margin:0 0 .6em}
+.tbl table{border-collapse:collapse;font-size:13px;min-width:100%}
+.tbl th,.tbl td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+.tbl th{background:var(--panel)}
+.bigimg{display:block;width:100%;height:auto;border-radius:10px;background:#fff}
+.bigframe{display:block;width:100%;height:70vh;border:0;border-radius:10px;background:#fff}
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal.on{display:flex}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:16px;width:100%;max-width:720px;max-height:90vh;overflow:auto;padding:20px}
+.sheet h2{margin:0 0 4px;font-size:19px}
+.sheet h3{font-size:15px;margin:18px 0 8px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+.field label a{color:var(--muted)}
+.field input,.field select,.field textarea,.mrow input,.mrow select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);min-width:0}
+.field textarea{min-height:70px;resize:vertical}
+.mrow{display:grid;grid-template-columns:28px 1fr 1.6fr 110px 1fr 30px;gap:6px;align-items:center;margin-bottom:6px}
+.mrow input[type=color]{padding:0;height:32px;border-radius:50%;width:28px;border:0;background:none}
+.mrow .del{border:0;background:none;color:var(--muted)}
+.mrow .del:hover{color:var(--err)}
+.mhead{font-size:11.5px;color:var(--muted)}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.actions button{padding:8px 16px;border-radius:9px;border:1px solid var(--line);background:var(--panel2)}
+.actions .primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:13px;opacity:0;transition:.2s;pointer-events:none;z-index:30}
+.toast.on{opacity:1}
+
+@media (max-width:860px){
+  body{overflow:auto}
+  .wrap{flex-direction:column}
+  .stage{flex:none;height:52vh}
+  aside{width:auto;border-left:0;border-top:1px solid var(--line);min-height:60vh}
+  .grid2{grid-template-columns:1fr}
+  .mrow{grid-template-columns:28px 1fr 30px}
+  .mrow .r,.mrow .p,.mrow .mm{grid-column:2/3}
+  .mhead{display:none}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">B</div>
+  <div class="brand"><b>Bot Hub</b><small>ทีม AI ของบอส</small></div>
+  <div class="tabs"><button data-view="flow" class="on">ผังงาน</button><button data-view="orbit">จักรวาล</button></div>
+  <div class="spacer"></div>
+  <button class="tbtn" id="resetLayout" title="จัดตำแหน่งกล่องใหม่">จัดผังใหม่</button>
+  <button class="tbtn" id="themeBtn">สว่าง/มืด</button>
+  <button class="tbtn" id="openSettings">⚙︎ ตั้งค่าทีม</button>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <div id="flow"><div id="flowInner"><svg id="edges"></svg></div></div>
+    <div id="orbit"><canvas id="stars"></canvas><svg id="orbitSvg"></svg><div id="orbitLayer"></div><div class="legend" id="legend"></div></div>
+  </div>
+  <aside>
+    <div class="ph">
+      <select id="jobSel"></select>
+      <button class="tbtn" id="newJob">＋ งานใหม่</button>
+    </div>
+    <div class="feed" id="feed"></div>
+    <div class="composer">
+      <div class="box"><textarea id="input" rows="1" placeholder="สั่งงานหัวหน้าทีม…"></textarea><button class="send" id="sendBtn">สั่งงาน</button></div>
+      <div class="hint">สร้างได้ทั้งภาพโพสต์ หน้าเว็บ ตาราง เอกสาร · ระหว่างทีมทำงานอย่าปิดจอหรือสลับแอป</div>
+    </div>
+  </aside>
+</div>
+
+<div class="modal" id="settings"><div class="sheet">
+  <h2>ตั้งค่าทีม AI</h2>
+  <p class="sub">ทุกบอตตั้งเป็น "Claude ในตัว" ไว้แล้ว ใช้ได้ทันทีโดยไม่ต้องใส่คีย์ ถ้าอยากให้ลูกทีมตัวไหนใช้ ChatGPT, Gemini, Groq หรือ Grok ให้ใส่คีย์ของเจ้านั้นแล้วเปลี่ยนช่อง AI (ใช้ได้เฉพาะตอนเปิดไฟล์ในเบราว์เซอร์บนคอม)</p>
+  <h3>API key</h3>
+  <div class="grid2" id="keyForm"></div>
+  <h3>สมาชิกทีม</h3>
+  <div class="mrow mhead"><span></span><span>ชื่อ</span><span>หน้าที่</span><span>AI</span><span>โมเดล</span><span></span></div>
+  <div id="teamForm"></div>
+  <button class="tbtn" id="addMember">＋ เพิ่มลูกทีม</button>
+  <div class="grid2" style="margin-top:14px">
+    <div class="field"><label>หัวหน้าทีม (ดวงอาทิตย์)</label><select id="leadSel"></select></div>
+    <div class="field"><label>ชื่อเจ้าของ</label><input id="ownerName"></div>
+  </div>
+  <div class="field" style="margin-top:8px"><label>ข้อมูลธุรกิจที่ทุกบอตต้องรู้</label><textarea id="ctx"></textarea></div>
+  <div class="actions">
+    <button id="exportBtn">สำรองงานทั้งหมด</button>
+    <button id="closeSettings">ยกเลิก</button>
+    <button class="primary" id="saveSettings">บันทึก</button>
+  </div>
+</div></div>
+
+<div class="modal" id="viewer"><div class="sheet">
+  <div id="viewerBody"></div>
+  <div class="actions"><button id="viewerCopy">คัดลอก</button><button class="primary" id="viewerClose">ปิด</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ================= config =================
+const PROVIDERS = {
+  builtin:{ name:"Claude ในตัว", maker:"ไม่ต้องใช้คีย์", model:"", keyUrl:"" },
+  gptimage:{ name:"GPT วาดภาพ", maker:"OpenAI · ใช้คีย์เดียวกับ ChatGPT", model:"gpt-image-1", keyUrl:"" },
+  claude:{ name:"Claude", maker:"Anthropic", model:"claude-sonnet-5-5", keyUrl:"https://console.anthropic.com/settings/keys" },
+  gpt:   { name:"ChatGPT", maker:"OpenAI", model:"gpt-4.1-mini", keyUrl:"https://platform.openai.com/api-keys" },
+  gemini:{ name:"Gemini", maker:"Google", model:"gemini-2.5-flash", keyUrl:"https://aistudio.google.com/apikey" },
+  groq:  { name:"Groq", maker:"Groq · มีแบบฟรี", model:"openai/gpt-oss-120b", keyUrl:"https://console.groq.com/keys" },
+  xai:   { name:"Grok", maker:"xAI", model:"grok-4", keyUrl:"https://console.x.ai" },
+};
+const DEFAULT_TEAM = [
+  { id:"claude1", name:"พี่คล็อด", role:"หัวหน้าทีม · วางแผน แจกงาน สรุปผล", provider:"builtin", color:"#ff7a5c" },
+  { id:"gpt1",    name:"นักวาด GPT", role:"ครีเอทีฟ · คอนเทนต์ แคปชัน บรีฟลายเสื้อ", provider:"builtin", color:"#3ddc97" },
+  { id:"gem1",    name:"น้องเจม", role:"นักวิจัย · หาข้อมูล ตรวจความถูกต้อง วิเคราะห์", provider:"builtin", color:"#4fc3f7" },
+  { id:"groq1",   name:"Groq Bot", role:"ผู้ช่วยด่วน · ร่างข้อความ งานรูทีน", provider:"builtin", color:"#a78bfa" },
+  { id:"grok1",   name:"Grok Bot", role:"นักวิจารณ์ · มองมุมต่าง หาจุดอ่อน", provider:"builtin", color:"#9be15d" },
+  { id:"photo1",  name:"ช่างภาพ GPT", role:"ช่างภาพ · วาดภาพเหมือนจริง ภาพสินค้า ภาพคนใส่เสื้อ", provider:"gptimage", color:"#f6c945" },
+];
+const DEFAULT_CTX = "ธุรกิจ: SPORT UPGRADE (หจก. อัพเกรดสปอร์ต) ขอนแก่น โรงงานผลิตเสื้อกีฬาพิมพ์ลายซับลิเมชันตามสั่ง ลูกค้าหลักคือโรงเรียน บริษัท ทีมกีฬา องค์กร เจ้าของเรียกว่า \"บอส\" ตอบเป็นภาษาไทย กระชับ ใช้ได้จริง";
+
+const store = {
+  get(k,d){ try{ const v = localStorage.getItem("bothubTeam:"+k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem("bothubTeam:"+k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+};
+let cfg = store.get("cfg", null) || { keys:{}, team:DEFAULT_TEAM.map(m=>({...m})), leadId:"claude1", owner:"บอส", ctx:DEFAULT_CTX, pos:{} };
+let jobs = store.get("jobs", []);
+let currentJob = store.get("current", null);
+let view = store.get("view", "flow");
+const live = {};               // live node status: id -> idle|working|done|error
+const $ = id => document.getElementById(id);
+const IMG_RE = /```image\n[\s\S]*?```/g;
+const save = () => {
+  store.set("cfg",cfg); store.set("current",currentJob);
+  if(store.set("jobs",jobs)) return;
+  // photos are large: keep them only in the current job, then only in memory
+  const lite = jobs.map(j => j.id === currentJob ? j : stripImages(j));
+  if(store.set("jobs",lite)) return;
+  store.set("jobs", jobs.map(stripImages));
+};
+function stripImages(j){
+  const f = t => typeof t === "string" ? t.replace(IMG_RE, "_(ภาพถ่ายนี้ไม่ได้เก็บไว้ในเครื่อง — ดาวน์โหลดไว้ตอนสร้างเสร็จ)_") : t;
+  const r = {}; Object.entries(j.results||{}).forEach(([k,v]) => r[k] = { ...v, text:f(v.text) });
+  return { ...j, results:r, final: j.final ? { ...j.final, text:f(j.final.text) } : j.final };
+}
+let sampler = null;
+const keyFor = p => p === "gptimage" ? "gpt" : p;
+const hasKey = p => p === "builtin" ? !!sampler : !!(cfg.keys[keyFor(p)]||"").trim();
+const lead = () => cfg.team.find(m => m.id === cfg.leadId) || cfg.team[0];
+const members = () => cfg.team.filter(m => m.id !== lead()?.id);
+const byId = id => cfg.team.find(m => m.id === id);
+const modelOf = m => m.model || PROVIDERS[m.provider]?.model || "";
+
+// ================= AI calls =================
+async function callAI(m, sys, messages, opt = {}){
+  const p = m.provider, key = (cfg.keys[p]||"").trim(), model = modelOf(m);
+  if(p === "gptimage") return makePhotos(m, opt.task || messages.map(x => x.content).join("\n"));
+  if(p === "builtin"){
+    if(!sampler) throw new Error("Claude ในตัวใช้ได้เฉพาะตอนเปิดหน้านี้ผ่านลิงก์ใน Claude — ถ้าเปิดจากไฟล์ ให้ใส่ API key แล้วเปลี่ยน AI ในตั้งค่าทีม");
+    const body = messages.map(x => x.content).join("\n\n");
+    const so = { cache:false }; if(opt.tier) so.modelTier = opt.tier; if(opt.onText) so.onText = ({text}) => opt.onText(text);
+    try{ const r = await sampler(`${sys}\n\n---\n\n${body}`, so); return r.text || ""; }
+    catch(e){
+      const c = e?.code;
+      if(c === "not_granted" || c === "sampling_disabled") throw new Error("ยังไม่ได้อนุญาตให้หน้านี้ใช้ Claude — เปิดหน้าใหม่แล้วกดอนุญาต");
+      if(c === "rate_limited") throw new Error(e?.reason === "usage_limit" ? "ใช้ Claude ครบโควตาแล้ว รอสักพักค่อยลองใหม่" : "สั่งถี่เกินไป รอสักครู่แล้วกด ลองใหม่");
+      if(c === "session_expired") throw new Error("ต้องล็อกอิน Claude ใหม่");
+      if(c === "prompt_too_large") throw new Error("งานยาวเกินไป ลองแบ่งเป็นงานเล็กลง");
+      if(c === "refused") throw new Error("Claude ไม่รับงานนี้ ลองเปลี่ยนคำสั่ง");
+      throw new Error("การเชื่อมต่อหลุดกลางคัน (มักเกิดตอนปิดจอหรือสลับแอป) — กด ลองใหม่ ได้เลย งานที่เสร็จแล้วจะไม่หาย");
+    }
+  }
+  if(!key) throw new Error(`ยังไม่ได้ใส่ API key ของ ${PROVIDERS[p]?.name||p}`);
+  let res, data;
+  try{
+    if(p === "gpt" || p === "groq" || p === "xai"){
+      const url = { gpt:"https://api.openai.com/v1/chat/completions", groq:"https://api.groq.com/openai/v1/chat/completions", xai:"https://api.x.ai/v1/chat/completions" }[p];
+      res = await fetch(url, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+key },
+        body: JSON.stringify({ model, messages:[{role:"system",content:sys}, ...messages] }) });
+      data = await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error(errMsg(res,data));
+      return data.choices?.[0]?.message?.content || "";
+    }
+    if(p === "gemini"){
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
+        { method:"POST", headers:{ "Content-Type":"application/json" },
+          body: JSON.stringify({ systemInstruction:{parts:[{text:sys}]}, contents: messages.map(x => ({ role: x.role==="assistant"?"model":"user", parts:[{text:x.content}] })) }) });
+      data = await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error(errMsg(res,data));
+      return (data.candidates?.[0]?.content?.parts||[]).map(x=>x.text||"").join("");
+    }
+    if(p === "claude"){
+      res = await fetch("https://api.anthropic.com/v1/messages", { method:"POST",
+        headers:{ "Content-Type":"application/json", "x-api-key":key, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" },
+        body: JSON.stringify({ model, max_tokens:4096, system:sys, messages }) });
+      data = await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error(errMsg(res,data));
+      return (data.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+    }
+  }catch(e){
+    if(e.message === "Failed to fetch" || /internal server error/i.test(e.message)) throw new Error(`เรียก ${PROVIDERS[p]?.name} จากหน้านี้ไม่ได้ (แอปบนมือถือบล็อกการเชื่อมต่อออกไปข้างนอก) — เปลี่ยนลูกทีมนี้เป็น "Claude ในตัว" ในตั้งค่าทีม`);
+    throw e;
+  }
+  throw new Error("ไม่รู้จักผู้ให้บริการ "+p);
+}
+async function makePhotos(m, task){
+  const key = (cfg.keys.gpt||"").trim(); if(!key) throw new Error("ยังไม่ได้ใส่ API key ของ ChatGPT (OpenAI)");
+  const model = modelOf(m) || "gpt-image-1";
+  const want = Math.min(4, Math.max(1, +((task.match(/(\d+)\s*(ภาพ|รูป|images?)/i)||[])[1] || 1)));
+  const prompt = `${task}\n\nบริบท: ภาพสำหรับธุรกิจ SPORT UPGRADE โรงงานผลิตเสื้อกีฬาพิมพ์ลายซับลิเมชัน ประเทศไทย ภาพคมชัด แสงสวย ระดับโฆษณา ถ้ามีข้อความบนภาพให้สั้นที่สุด`;
+  const call = async n => {
+    const isDalle = /^dall-e/i.test(model);
+    const body = isDalle ? { model, prompt, n:1, size:"1024x1024", response_format:"b64_json" }
+                         : { model, prompt, n, size:"1024x1024", quality:"medium", output_format:"jpeg", output_compression:82 };
+    let res, data;
+    try{ res = await fetch("https://api.openai.com/v1/images/generations", { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer "+key }, body: JSON.stringify(body) }); }
+    catch(e){ throw new Error("เรียก GPT วาดภาพจากหน้านี้ไม่ได้ — ต้องเปิดไฟล์ BotHub-Team.html ในเบราว์เซอร์บนคอม (ในแอป Claude ใช้ไม่ได้)"); }
+    data = await res.json().catch(()=>({}));
+    if(!res.ok){
+      const msg = data?.error?.message || "";
+      if(res.status === 403 && /verif/i.test(msg)) throw new Error("403 · บัญชี OpenAI ต้องยืนยันองค์กรก่อนใช้ gpt-image-1 (Settings → Organization → Verify) หรือเปลี่ยนโมเดลเป็น dall-e-3 ในตั้งค่าทีม");
+      if(res.status === 400 && /billing|credit|quota/i.test(msg)) throw new Error("เครดิต OpenAI หมดหรือยังไม่ได้เติม — เติมที่ platform.openai.com → Billing");
+      throw new Error(errMsg(res, data));
+    }
+    const mime = isDalle ? "image/png" : "image/jpeg";
+    return (data.data||[]).map(d => d.b64_json ? `data:${mime};base64,${d.b64_json}` : d.url).filter(Boolean);
+  };
+  let imgs = [];
+  if(/^dall-e/i.test(model)) for(let i = 0; i < want; i++) imgs.push(...await call(1));
+  else imgs = await call(want);
+  if(!imgs.length) throw new Error("OpenAI ไม่ได้ส่งภาพกลับมา");
+  return `วาดภาพเหมือนจริง ${imgs.length} ภาพ จากคำสั่ง: ${task}\n\n` + imgs.map(u => "```image\n" + u + "\n```").join("\n\n");
+}
+function errMsg(res, data){
+  const m = data?.error?.message || data?.message || (typeof data?.error === "string" ? data.error : "") || res.statusText;
+  const hint = {400:"คำขอไม่ถูกต้อง",401:"คีย์ไม่ถูกต้อง",403:"คีย์ไม่มีสิทธิ์",404:"ไม่พบโมเดลนี้ — เปลี่ยนชื่อโมเดลในตั้งค่า",429:"โควตาหมด/เรียกถี่เกินไป"}[res.status];
+  return `${res.status}${hint?" · "+hint:""} — ${m}`;
+}
+
+// ================= orchestration =================
+function curJob(){ return jobs.find(j => j.id === currentJob); }
+function resetLive(){ cfg.team.forEach(m => live[m.id] = "idle"); live.owner = "idle"; }
+function setLive(id, s){ live[id] = s; paintStatus(); }
+let busy = false;
+
+const makerRules = () => `
+ทีมนี้สร้างผลงานได้ทุกแบบ เลือกรูปแบบให้ตรงกับงาน:
+- ภาพ / โพสต์ / โปสเตอร์ / แบนเนอร์ / โลโก้ / ลายเสื้อ / อินโฟกราฟิก → เขียนเป็นโค้ด SVG ในบล็อก \`\`\`svg ... \`\`\` (โพสต์เฟซบุ๊กใช้ viewBox="0 0 1080 1080", สตอรี่ 1080x1920, แบนเนอร์ 1200x630) ออกแบบให้สวยจริง: สีสด ไล่สี (linearGradient) ตัวอักษรใหญ่ชัด ข้อความภาษาไทยสั้นและหยุดสายตา ใช้ font-family="IBM Plex Sans Thai, Sarabun, Tahoma, sans-serif" ห้ามใช้รูปจากลิงก์ภายนอก ห้ามใส่ script ภาพละ 1 บล็อก ถ้าขอหลายภาพให้ทำหลายบล็อก
+- หน้าเว็บ / แลนดิ้งเพจ / ฟอร์ม / เครื่องคิดเลข / เกม → HTML ไฟล์เดียวในบล็อก \`\`\`html ... \`\`\`
+- ตาราง / ใบเสนอราคา / รายการ → ตาราง markdown หรือบล็อก \`\`\`csv ... \`\`\`
+- เอกสาร / แคปชัน / สคริปต์ / แผน → ข้อความ markdown อ่านง่าย
+ระบบจะแสดงภาพและหน้าเว็บให้${cfg.owner}ดูและดาวน์โหลดได้ทันที`;
+function teamSys(m){ return `${cfg.ctx || DEFAULT_CTX}\n\nคุณคือ "${m.name}" ในทีม AI ของ${cfg.owner} หน้าที่ของคุณ: ${m.role}\n${makerRules()}`; }
+function earlierContext(job){
+  const prev = jobs.filter(j => j.id !== job.id && j.final?.status === "done").slice(0, 3);
+  return prev.length ? "\n\nงานก่อนหน้าล่าสุด (ใช้เป็นบริบทถ้าเกี่ยวข้อง):\n" + prev.map(j => `- โจทย์: ${j.q}\n  สรุป: ${stripCode(j.final.text).slice(0, 500)}`).join("\n") : "";
+}
+function stripCode(t){ return String(t||"").replace(/```(svg|html|image)[\s\S]*?```/g, (_, k) => `[มีผลงาน ${k === "image" ? "ภาพถ่าย" : k}]`); }
+let renderTimer = null;
+function liveRender(){ if(renderTimer) return; renderTimer = setTimeout(() => { renderTimer = null; renderFeed(); }, 400); }
+
+async function runJob(q){
+  q = q.trim(); if(!q || busy) return;
+  const L = lead();
+  if(!L){ toast("ยังไม่มีหัวหน้าทีม"); return; }
+  if(!hasKey(L.provider)){ toast(`หัวหน้า (${L.name}) ยังไม่มีคีย์ ${PROVIDERS[L.provider].name}`); openSettings(); return; }
+  const job = { id: Date.now().toString(36), q, at: Date.now(), leadId: L.id, stage: "plan", plan: null, results: {}, final: null };
+  jobs.unshift(job); currentJob = job.id; save();
+  await driveJob(job);
+}
+async function driveJob(job){
+  if(busy) return; busy = true; $("sendBtn").disabled = true;
+  const L = byId(job.leadId) || lead();
+  resetLive(); live.owner = "done"; Object.entries(job.results).forEach(([id, r]) => { if(r.status === "done") live[id] = "done"; });
+  renderAll();
+  try{
+    if(!job.plan || job.plan.error) await stepPlan(job, L);
+    const todo = Object.entries(job.results).filter(([, r]) => r.status !== "done").map(([id]) => id);
+    if(todo.length) await stepWork(job, L, todo);
+    await stepFinal(job, L);
+  }catch(e){
+    if(!job.plan || job.stage === "plan") job.plan = { thinking:"", tasks:[], error:e.message };
+    else job.final = { status:"error", text:e.message };
+    setLive(L.id, "error");
+  }
+  busy = false; $("sendBtn").disabled = false;
+  save(); renderAll();
+}
+async function stepPlan(job, L){
+  job.stage = "plan"; job.plan = null; job.final = null; setLive(L.id, "working"); renderFeed();
+  const crew = members().filter(m => hasKey(m.provider));
+  let tasks = [], thinking = "";
+  if(crew.length){
+    const roster = crew.map(m => `- id: ${m.id} | ชื่อ: ${m.name} | หน้าที่: ${m.role}` + (m.provider === "gptimage" ? " | [วาดภาพเหมือนจริงได้ — สั่งเป็นคำบรรยายภาพละเอียด: ฉาก คน เสื้อ สี มุมกล้อง แสง และระบุจำนวนภาพ เช่น \"2 ภาพ\" ไม่เกิน 4 · ใช้กับภาพที่ต้องเหมือนรูปถ่าย ส่วนภาพที่มีตัวหนังสือภาษาไทยเยอะให้ลูกทีมสายกราฟิกทำเป็น SVG]" : "")).join("\n");
+    const sys = `${cfg.ctx || DEFAULT_CTX}\n\nคุณคือ "${L.name}" หัวหน้าทีม AI ของ${cfg.owner}\n${makerRules()}\n\nลูกทีมของคุณ:\n${roster}\n\n` +
+      `เมื่อได้รับโจทย์ ให้แบ่งเป็นงานย่อยที่ชัดเจน มอบให้ลูกทีมที่เหมาะ (ไม่ต้องใช้ทุกคน งานง่ายใช้ 1-2 คน) ถ้าโจทย์ต้องการภาพ ให้สั่งลูกทีมสายครีเอทีฟ "ออกแบบภาพเป็น SVG" พร้อมบอกจำนวนภาพ ขนาด ข้อความบนภาพ และโทนสี ` +
+      `ตอบเป็น JSON อย่างเดียว: {"thinking":"แนวคิด 1-2 ประโยค","tasks":[{"agent":"<id>","task":"<คำสั่งงานละเอียดพอให้ทำได้เลย>"}]}`;
+    const raw = await callAI(L, sys, [{ role:"user", content: `โจทย์จาก${cfg.owner}: ${job.q}${earlierContext(job)}` }], { tier:"quick" });
+    const parsed = parsePlan(raw);
+    thinking = parsed.thinking || "";
+    tasks = (parsed.tasks || []).filter(t => crew.some(m => m.id === t.agent) && t.task);
+    if(!tasks.length) tasks = crew.slice(0, 2).map(m => ({ agent: m.id, task: job.q }));
+  }
+  job.plan = { thinking, tasks }; job.stage = "work"; job.results = {};
+  tasks.forEach(t => job.results[t.agent] = { status:"loading", task:t.task });
+  save(); renderFeed(); paintStatus();
+}
+async function stepWork(job, L, ids){
+  job.stage = "work";
+  const queue = ids.slice();
+  ids.forEach(id => { job.results[id] = { ...job.results[id], status:"loading", text:"" }; });
+  renderFeed();
+  const worker = async () => {
+    while(queue.length){
+      const id = queue.shift(), m = byId(id), r = job.results[id];
+      if(!m){ job.results[id] = { ...r, status:"error", text:"ลูกทีมนี้ถูกลบไปแล้ว" }; continue; }
+      setLive(id, "working");
+      try{
+        const out = await callAI(m, teamSys(m), [{ role:"user", content:
+          `${L.name} (หัวหน้าทีม) มอบหมายงานให้คุณ:\n${r.task}\n\nโจทย์ต้นทางจาก${cfg.owner}: ${job.q}\n\nลงมือทำผลงานจริงให้เสร็จ (ไม่ใช่แค่คำแนะนำ) แล้วส่งกลับมา` }],
+          { task: r.task, onText: t => { job.results[id].text = t; liveRender(); } });
+        job.results[id] = { status:"done", task:r.task, text: out || "(ไม่มีคำตอบ)" }; setLive(id, "done");
+      }catch(e){ job.results[id] = { status:"error", task:r.task, text:e.message }; setLive(id, "error"); }
+      save(); renderFeed();
+    }
+  };
+  await Promise.all([worker(), worker()]);   // two at a time
+}
+async function stepFinal(job, L){
+  job.stage = "final"; job.final = { status:"loading", text:"" }; setLive(L.id, "working"); renderFeed();
+  const done = Object.entries(job.results);
+  const reports = done.map(([id, r]) => `### ${byId(id)?.name||id} (${byId(id)?.role||""})\nงานที่ได้รับ: ${r.task}\n${r.status==="done" ? stripCode(r.text) : "ทำไม่สำเร็จ: "+r.text}`).join("\n\n");
+  const hasMade = done.some(([, r]) => /```(svg|html)/.test(r.text||""));
+  const prompt = reports
+    ? `โจทย์จาก${cfg.owner}: ${job.q}\n\nผลงานจากลูกทีม:\n\n${reports}\n\n` +
+      `เขียนสรุปส่งให้${cfg.owner}: เลือกส่วนที่ดีที่สุด แก้จุดที่ขัดกัน จัดให้อ่านง่าย ปิดท้ายด้วยสิ่งที่ควรทำต่อ` +
+      (hasMade ? ` (ภาพ/หน้าเว็บของลูกทีมระบบแสดงให้${cfg.owner}ดูแล้ว ไม่ต้องเขียนโค้ดซ้ำ ให้อธิบายและแนะนำวิธีใช้แทน)` : ` ถ้าโจทย์ต้องการภาพหรือหน้าเว็บแต่ลูกทีมยังไม่ได้ทำ ให้คุณสร้างเองตามกติกา`)
+    : `โจทย์จาก${cfg.owner}: ${job.q}${earlierContext(job)}\n\nทำงานนี้ให้${cfg.owner} สร้างผลงานจริงตามกติกา`;
+  const fin = await callAI(L, teamSys(L), [{ role:"user", content: prompt }], { onText: t => { job.final.text = t; liveRender(); } });
+  job.final = { status:"done", text: fin || "(ไม่มีคำตอบ)" }; job.stage = "done"; setLive(L.id, "done");
+}
+function parsePlan(raw){
+  const s = String(raw||"").replace(/```json|```/g, "");
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if(a < 0 || b <= a) return {};
+  try{ return JSON.parse(s.slice(a, b+1)); }catch(e){ return {}; }
+}
+function syncLiveFromJob(){
+  resetLive(); const j = curJob(); if(!j) return;
+  live.owner = "done";
+  if(j.leadId && byId(j.leadId)) live[j.leadId] = j.final?.status === "error" ? "error" : j.final?.status === "done" ? "done" : "working";
+  Object.entries(j.results||{}).forEach(([id, r]) => { if(byId(id)) live[id] = r.status === "loading" ? (busy ? "working" : "idle") : r.status; });
+}
+
+// ================= markdown =================
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+let made = [];   // creations collected during one feed render
+function md(src, streaming){
+  src = String(src||"");
+  if(streaming){ const open = (src.match(/```/g)||[]).length % 2; if(open){ src = src.slice(0, src.lastIndexOf("```")) + "\n\u0001"; } }
+  const blocks = []; src = src.replace(/```([\w-]*)\n?([\s\S]*?)```/g, (_, lang, c) => { blocks.push({ lang:(lang||"").toLowerCase(), code:c }); return `\n\u0000${blocks.length-1}\u0000\n`; });
+  const inl = s => esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
+  const block = b => {
+    const isSvg = b.lang === "svg" || (b.lang === "xml" && /<svg[\s>]/i.test(b.code));
+    if(isSvg || b.lang === "html"){
+      made.push({ type: isSvg ? "svg" : "html", code: b.code.trim() });
+      const n = made.length;
+      return `<button class="madechip" data-goto="${n-1}">${isSvg ? "🖼 ภาพที่" : "🌐 หน้าเว็บที่"} ${n} — ดูในผลงานด้านล่าง</button>`;
+    }
+    if(b.lang === "image"){ const u = b.code.trim(); if(/^(data:image\/(png|jpeg|webp);base64,|https:\/\/)/.test(u)){ made.push({ type:"img", code:u }); return `<button class="madechip" data-goto="${made.length-1}">📷 ภาพที่ ${made.length} — ดูในผลงานด้านล่าง</button>`; } return ""; }
+    if(b.lang === "csv"){ made.push({ type:"csv", code:b.code.trim() }); }
+    return `<pre><code>${esc(b.code)}</code></pre>`;
+  };
+  let h = "", list = null, table = null;
+  const close = () => { if(list){ h += `</${list}>`; list = null; } if(table){ h += tableHTML(table); table = null; } };
+  src.split("\n").forEach(line => { let m;
+    if(/^\s*\|.*\|\s*$/.test(line)){ if(list){ h += `</${list}>`; list = null; } (table = table || []).push(line); return; }
+    if(table){ h += tableHTML(table); table = null; }
+    if((m = line.match(/^\u0000(\d+)\u0000$/))){ close(); h += block(blocks[+m[1]]); }
+    else if(line === "\u0001"){ close(); h += `<p class="drawing">${DOTS} กำลังสร้างผลงาน…</p>`; }
+    else if((m = line.match(/^#{1,6}\s+(.*)/))){ close(); h += `<h4>${inl(m[1])}</h4>`; }
+    else if((m = line.match(/^\s*[-*•]\s+(.*)/))){ if(list!=="ul"){ close(); h += "<ul>"; list="ul"; } h += `<li>${inl(m[1])}</li>`; }
+    else if((m = line.match(/^\s*\d+[.)]\s+(.*)/))){ if(list!=="ol"){ close(); h += "<ol>"; list="ol"; } h += `<li>${inl(m[1])}</li>`; }
+    else if(!line.trim()) close();
+    else { close(); h += `<p>${inl(line)}</p>`; }
+  }); close();
+  function tableHTML(rows){
+    const cells = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+    const body = rows.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r));
+    if(!body.length) return "";
+    const [head, ...rest] = body;
+    return `<div class="tbl"><table><thead><tr>${cells(head).map(c => `<th>${inl(c)}</th>`).join("")}</tr></thead><tbody>${rest.map(r => `<tr>${cells(r).map(c => `<td>${inl(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
+  return h;
+}
+function svgData(code){
+  let c = code; if(!/xmlns=/.test(c)) c = c.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  c = c.replace(/<script[\s\S]*?<\/script>/gi, "");
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(c);
+}
+function svgSize(code){
+  const vb = code.match(/viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+  if(vb) return { w:+vb[1], h:+vb[2] };
+  const w = code.match(/\swidth\s*=\s*["']?([\d.]+)/i), hh = code.match(/\sheight\s*=\s*["']?([\d.]+)/i);
+  return { w: w ? +w[1] : 1080, h: hh ? +hh[1] : 1080 };
+}
+function galleryHTML(items){
+  if(!items.length) return "";
+  return `<div class="gallery msg"><div class="who"><i style="background:var(--accent)"></i><b style="color:var(--accent)">ผลงานที่สร้าง (${items.length})</b></div>` +
+    items.map((it, i) => {
+      if(it.type === "img") return `<figure class="made" id="made${i}"><img alt="ภาพที่ ${i+1}" src="${esc(it.code)}"><figcaption>ภาพที่ ${i+1} · ภาพเหมือนจริง<span><button data-dl="${i}" data-fmt="img">ดาวน์โหลด</button><button data-big="${i}">ขยาย</button></span></figcaption></figure>`;
+      if(it.type === "svg") return `<figure class="made" id="made${i}"><img alt="ภาพที่ ${i+1}" src="${svgData(it.code)}"><figcaption>ภาพที่ ${i+1}<span><button data-dl="${i}" data-fmt="png">ดาวน์โหลด PNG</button><button data-dl="${i}" data-fmt="svg">SVG</button><button data-big="${i}">ขยาย</button></span></figcaption></figure>`;
+      if(it.type === "html") return `<figure class="made" id="made${i}"><iframe sandbox="allow-scripts allow-forms" srcdoc="${esc(it.code)}"></iframe><figcaption>หน้าเว็บที่ ${i+1}<span><button data-big="${i}">เปิดเต็มจอ</button><button data-dl="${i}" data-fmt="html">ดาวน์โหลด</button></span></figcaption></figure>`;
+      return `<figure class="made" id="made${i}"><figcaption>ตาราง CSV ที่ ${i+1}<span><button data-dl="${i}" data-fmt="csv">ดาวน์โหลด CSV</button></span></figcaption></figure>`;
+    }).join("") + `</div>`;
+}
+async function saveFile(filename, data){
+  try{
+    const dl = window.claude?.use ? await window.claude.use("downloads") : null;
+    if(dl){ await dl.save({ filename, data }); return; }
+  }catch(e){ if(e?.code === "declined") return; toast("บันทึกไฟล์ไม่ได้ในหน้านี้"); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.download = filename; a.click();
+}
+async function downloadMade(i, fmt){
+  const it = lastMade[i]; if(!it) return; const stamp = new Date().toISOString().slice(0,10);
+  if(fmt === "img"){
+    if(it.code.startsWith("data:")){ const [head, b64] = it.code.split(","); const mime = head.slice(5).split(";")[0]; const bin = atob(b64); const u8 = new Uint8Array(bin.length); for(let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+      return saveFile(`bothub-${stamp}-${i+1}.${mime === "image/png" ? "png" : "jpg"}`, new Blob([u8], {type:mime})); }
+    return window.open(it.code, "_blank");
+  }
+  if(fmt === "svg") return saveFile(`bothub-${stamp}-${i+1}.svg`, new Blob([it.code], {type:"image/svg+xml"}));
+  if(fmt === "html") return saveFile(`bothub-${stamp}-${i+1}.html`, new Blob([it.code], {type:"text/html"}));
+  if(fmt === "csv") return saveFile(`bothub-${stamp}-${i+1}.csv`, new Blob(["﻿"+it.code], {type:"text/csv"}));
+  const { w, h } = svgSize(it.code), scale = Math.max(1, 1080 / Math.max(w, h));
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas"); c.width = Math.round(w*scale); c.height = Math.round(h*scale);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    c.toBlob(b => b ? saveFile(`bothub-${stamp}-${i+1}.png`, b) : toast("แปลงเป็น PNG ไม่ได้ ลองดาวน์โหลด SVG"), "image/png");
+  };
+  img.onerror = () => toast("ภาพนี้มีโค้ดผิด แปลงเป็น PNG ไม่ได้");
+  img.src = svgData(it.code);
+}
+let lastMade = [];
+const DOTS = `<span class="dots"><span></span><span></span><span></span></span>`;
+
+// ================= flow view =================
+const NODE_W = 250, NODE_H = 96;
+function defaultPos(){
+  const pos = { owner:{x:20,y:300} }; const L = lead(); if(L) pos[L.id] = {x:310,y:290};
+  const ms = members(); const gap = 135, top = 360 - (ms.length-1)*gap/2;
+  ms.forEach((m, i) => pos[m.id] = { x: 640 + (i % 2 ? 70 : 0), y: Math.max(20, top + i*gap) });
+  return pos;
+}
+function posOf(id){ if(!cfg.pos[id]){ const d = defaultPos(); cfg.pos[id] = d[id] || {x:700,y:40}; } return cfg.pos[id]; }
+const STATUS_TXT = { idle:"พร้อมทำงาน", working:"กำลังทำงาน…", done:"ส่งงานแล้ว", error:"ผิดพลาด" };
+function renderFlow(){
+  const inner = $("flowInner");
+  inner.querySelectorAll(".node,.elabel").forEach(n => n.remove());
+  const L = lead();
+  const nodes = [{ id:"owner", name:cfg.owner+" · เจ้าของ", sub:"สั่งงาน ตรวจงาน", color:"#7aa2ff", icon:"👤" }];
+  if(L) nodes.push({ id:L.id, name:L.name, sub:[L.role, PROVIDERS[L.provider]?.name, modelOf(L)].filter(Boolean).join(" · "), color:L.color, icon:L.name[0] });
+  members().forEach(m => nodes.push({ id:m.id, name:m.name, sub:[m.role, PROVIDERS[m.provider]?.name, modelOf(m)].filter(Boolean).join(" · "), color:m.color, icon:m.name[0], off:!hasKey(m.provider) }));
+  let maxX = 900, maxY = 600;
+  nodes.forEach(n => {
+    const p = posOf(n.id); maxX = Math.max(maxX, p.x + NODE_W + 60); maxY = Math.max(maxY, p.y + NODE_H + 60);
+    const el = document.createElement("div");
+    el.className = "node" + (n.off ? " off" : ""); el.dataset.id = n.id; el.style.cssText = `left:${p.x}px;top:${p.y}px;--c:${n.color}`;
+    el.innerHTML = `<span class="port l"></span><span class="port r"></span><div class="hd"><div class="av">${esc(n.icon)}</div><div><b>${esc(n.name)}</b><small title="${esc(n.sub)}">${esc(n.sub)}</small></div></div>
+      <div class="st"><i></i><span>${n.off ? "ยังไม่มีคีย์" : STATUS_TXT[live[n.id]||"idle"]}</span></div>`;
+    inner.appendChild(el); dragify(el);
+  });
+  inner.style.width = maxX + "px"; inner.style.height = maxY + "px";
+  drawEdges(); paintStatus();
+}
+function edgeList(){
+  const L = lead(); if(!L) return [];
+  return [{ from:"owner", to:L.id, label:"สั่งงาน", color:"#7aa2ff" }, ...members().map(m => ({ from:L.id, to:m.id, label:"ลูกทีม", color:m.color }))];
+}
+function drawEdges(){
+  const svg = $("edges"), inner = $("flowInner");
+  inner.querySelectorAll(".elabel").forEach(n => n.remove());
+  svg.innerHTML = edgeList().map(e => {
+    const a = posOf(e.from), b = posOf(e.to);
+    const x1 = a.x + NODE_W, y1 = a.y + NODE_H/2, x2 = b.x, y2 = b.y + NODE_H/2, dx = Math.max(60, (x2-x1)/2);
+    const lab = document.createElement("div"); lab.className = "elabel"; lab.textContent = "★ " + e.label;
+    lab.style.left = (x1 + x2)/2 + "px"; lab.style.top = (y1 + y2)/2 + "px"; inner.appendChild(lab);
+    return `<path class="edge" data-to="${e.to}" style="--c:${e.color}" d="M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}"/>`;
+  }).join("");
+  paintEdges();
+}
+function paintEdges(){
+  document.querySelectorAll("#edges .edge").forEach(p => {
+    const s = live[p.dataset.to]; p.classList.toggle("active", s === "working"); p.classList.toggle("done", s === "done");
+  });
+}
+function paintStatus(){
+  document.querySelectorAll(".node").forEach(el => {
+    const s = live[el.dataset.id] || "idle"; el.classList.remove("working","done","error"); if(s !== "idle") el.classList.add(s);
+    if(!el.classList.contains("off")) el.querySelector(".st span").textContent = STATUS_TXT[s];
+  });
+  paintEdges();
+  document.querySelectorAll(".planet,.sun").forEach(el => { const s = live[el.dataset.id] || "idle"; el.classList.remove("working","done","error"); if(s !== "idle") el.classList.add(s); });
+}
+function dragify(el){
+  let sx, sy, ox, oy, moved = false;
+  el.addEventListener("pointerdown", e => {
+    el.setPointerCapture(e.pointerId); const p = posOf(el.dataset.id); sx = e.clientX; sy = e.clientY; ox = p.x; oy = p.y; moved = false;
+    const mv = ev => { const dx = ev.clientX - sx, dy = ev.clientY - sy; if(Math.abs(dx)+Math.abs(dy) > 4) moved = true;
+      const p2 = posOf(el.dataset.id); p2.x = Math.max(0, ox + dx); p2.y = Math.max(0, oy + dy); el.style.left = p2.x+"px"; el.style.top = p2.y+"px"; drawEdges(); };
+    const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); save(); if(!moved) showAgent(el.dataset.id); };
+    el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up);
+  });
+}
+
+// ================= orbit view =================
+let orbitRAF = null, orbitT = 0, lastTs = 0;
+function renderOrbit(){
+  const layer = $("orbitLayer"), L = lead(), ms = members();
+  const box = $("orbit").getBoundingClientRect(), W = box.width, H = box.height, cx = W/2, cy = H/2 - 10;
+  drawStars(W, H);
+  const baseRx = Math.min(W*0.42, 460), baseRy = Math.min(H*0.34, 220);
+  const rings = ms.map((m, i) => ({ m, rx: baseRx*(0.5 + 0.5*(i+1)/ms.length), ry: baseRy*(0.5 + 0.5*(i+1)/ms.length), phase: i*2.1 + 0.6, speed: 0.12/(1+i*0.35) }));
+  $("orbitSvg").innerHTML = rings.map(r => `<ellipse cx="${cx}" cy="${cy}" rx="${r.rx}" ry="${r.ry}"/>`).join("");
+  layer.innerHTML = (L ? `<div class="sun" data-id="${L.id}" style="left:${cx}px;top:${cy}px"></div><div class="sunlabel" style="left:${cx}px;top:${cy+70}px"><b>${esc(L.name)}</b><small>หัวหน้า · ${PROVIDERS[L.provider]?.name}</small></div>` : "") +
+    rings.map(r => `<div class="planet ${hasKey(r.m.provider)?"":"off"}" data-id="${r.m.id}" style="--c:${r.m.color}"><div class="ball"></div><b>${esc(r.m.name)}</b><small>${esc(r.m.role.split("·")[0])}</small></div>`).join("");
+  $("legend").innerHTML = (L ? `<span style="--c:#ffb15c"><i></i>${esc(L.name)} · หัวหน้า</span>` : "") + ms.map(m => `<span style="--c:${m.color}"><i></i>${esc(m.name)} · ${esc(m.role.split("·")[0].trim())}</span>`).join("");
+  layer.querySelectorAll("[data-id]").forEach(el => el.onclick = () => showAgent(el.dataset.id));
+  paintStatus();
+  cancelAnimationFrame(orbitRAF);
+  const planets = [...layer.querySelectorAll(".planet")];
+  const tick = ts => {
+    const dt = lastTs ? Math.min(0.05, (ts - lastTs)/1000) : 0; lastTs = ts;
+    rings.forEach((r, i) => {
+      const fast = live[r.m.id] === "working" ? 4 : 1; r.phase += r.speed * fast * dt * Math.PI;
+      const x = cx + r.rx*Math.cos(r.phase), y = cy + r.ry*Math.sin(r.phase);
+      const el = planets[i]; el.style.left = x+"px"; el.style.top = y+"px"; el.style.zIndex = y > cy ? 3 : 1;
+      const sc = 0.8 + 0.25*((y - (cy - r.ry)) / (2*r.ry || 1)); el.style.transform = `translate(-50%,-50%) scale(${sc.toFixed(3)})`;
+    });
+    orbitRAF = requestAnimationFrame(tick);
+  };
+  lastTs = 0; orbitRAF = requestAnimationFrame(tick);
+}
+function drawStars(W, H){
+  const c = $("stars"), dpr = window.devicePixelRatio || 1; c.width = W*dpr; c.height = H*dpr; c.style.width = W+"px"; c.style.height = H+"px";
+  const g = c.getContext("2d"); g.scale(dpr, dpr); let seed = 7; const rnd = () => (seed = (seed*9301 + 49297) % 233280) / 233280;
+  for(let i = 0; i < 160; i++){ g.fillStyle = `rgba(255,255,255,${0.15 + rnd()*0.6})`; g.beginPath(); g.arc(rnd()*W, rnd()*H, rnd()*1.3, 0, 7); g.fill(); }
+}
+
+// ================= feed =================
+const STARTERS = [
+  "วางแผนโปรโมตเสื้อทีมพิมพ์ลายช่วงปีใหม่ ให้โรงเรียนและบริษัทในขอนแก่น",
+  "ร่างข้อความตอบลูกค้าที่ขอใบเสนอราคาเสื้อบริษัท 100 ตัว พร้อมแคปชันโพสต์เพจ",
+  "ทำภาพโพสต์เฟซบุ๊ก 3 ภาพ โปรโมตเสื้อพิมพ์ลายซับลิเมชัน ให้คนหยุดดู",
+  "ทำหน้าเว็บแลนดิ้งเพจรับออเดอร์เสื้อทีม พร้อมฟอร์มติดต่อ",
+];
+function renderFeed(){
+  const f = $("feed"), j = curJob();
+  const nearBottom = f.scrollHeight - f.scrollTop - f.clientHeight < 80;
+  const openSet = new Set([...f.querySelectorAll("details.res[open]")].map(d => d.dataset.id));
+  made = [];
+  if(!j){
+    lastMade = [];
+    f.innerHTML = `<div class="hello"><h3>สวัสดีครับ${esc(cfg.owner)}</h3>สั่งงานครั้งเดียว ${esc(lead()?.name||"หัวหน้า")}จะแบ่งงานให้ลูกทีม แล้วส่งผลงานจริงกลับมา ทั้งภาพโพสต์ หน้าเว็บ ตาราง และเอกสาร
+      <div class="starters">${STARTERS.map(s => `<button data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>`; return;
+  }
+  const L = byId(j.leadId) || { name:"หัวหน้า", color:"#ff7a5c" };
+  let h = `<div class="msg"><div class="who" style="--c:#7aa2ff"><i></i><b>${esc(cfg.owner)}</b> สั่งงาน</div><div class="bubble me">${esc(j.q)}</div></div>`;
+  h += `<div class="msg"><div class="who" style="--c:${L.color}"><i></i><b>${esc(L.name)}</b> วางแผน</div><div class="bubble body">`;
+  if(!j.plan) h += `<span style="--c:${L.color}">${DOTS}</span> กำลังแบ่งงาน…`;
+  else if(j.plan.error) h += `<span class="err">${esc(j.plan.error)}</span>`;
+  else if(!j.plan.tasks.length) h += `งานนี้${esc(L.name)}ทำเองครับ`;
+  else h += (j.plan.thinking ? `<p>${esc(j.plan.thinking)}</p>` : "") + `<ul class="plan">${j.plan.tasks.map(t => `<li><b style="color:${byId(t.agent)?.color}">${esc(byId(t.agent)?.name||t.agent)}</b> — ${esc(t.task)}</li>`).join("")}</ul>`;
+  h += `</div></div>`;
+  Object.entries(j.results||{}).forEach(([id, r]) => {
+    const m = byId(id) || { name:id, color:"#888" };
+    const state = r.status === "loading" ? DOTS : r.status === "error" ? `<span class="err">ผิดพลาด</span>` : "✓";
+    const open = openSet.has(id) || r.status === "error" || (r.status === "loading" && r.text);
+    const body = r.status === "error" ? esc(r.text) : r.status === "loading" ? (r.text ? md(r.text, true) : "กำลังทำงาน…") : md(r.text);
+    h += `<details class="res" data-id="${id}" style="--c:${m.color}" ${open?"open":""}><summary><b>${esc(m.name)}</b><span class="tk">${esc(r.task)}</span>${state}</summary>
+      <div class="body ${r.status==="error"?"err":""}">${body}</div></details>`;
+  });
+  if(j.final){
+    const fb = j.final.status === "loading" ? (j.final.text ? md(j.final.text, true) : DOTS+" กำลังรวมผลงาน…") : j.final.status === "error" ? esc(j.final.text) : md(j.final.text);
+    h += `<div class="final msg"><div class="who"><i style="background:var(--accent)"></i><b>สรุปจาก${esc(L.name)}</b>${j.final.status==="done" ? `<button class="mini" data-copyfinal>คัดลอก</button>` : ""}</div>
+      <div class="body ${j.final.status==="error"?"err":""}">${fb}</div></div>`;
+  }
+  // gallery: keep existing iframes/images if unchanged to avoid flicker
+  const sig = made.map(x => x.type + x.code.length).join("|");
+  h += `<div id="galleryWrap"></div>`;
+  const failed = !busy && (j.plan?.error || j.final?.status === "error" || Object.values(j.results||{}).some(r => r.status === "error"));
+  if(failed) h += `<div class="retry"><button class="send" data-resume>ลองใหม่ (ทำต่อจากที่ค้าง)</button></div>`;
+  const oldGallery = $("galleryWrap");
+  const keep = oldGallery && oldGallery.dataset.sig === sig && oldGallery.dataset.job === j.id ? oldGallery : null;
+  f.innerHTML = h;
+  const gw = $("galleryWrap");
+  if(keep) gw.replaceWith(keep); else { gw.dataset.sig = sig; gw.dataset.job = j.id; gw.innerHTML = galleryHTML(made); }
+  lastMade = made.slice();
+  if(nearBottom) f.scrollTop = f.scrollHeight;
+}
+function renderJobSel(){
+  $("jobSel").innerHTML = `<option value="">— งานใหม่ —</option>` + jobs.map(j => `<option value="${j.id}" ${j.id===currentJob?"selected":""}>${esc(j.q.slice(0,46))}</option>`).join("");
+}
+function showAgent(id){
+  const j = curJob(); let title, html, text = "";
+  if(id === "owner"){ title = cfg.owner; html = j ? `<p>โจทย์ล่าสุด:</p><div class="bubble">${esc(j.q)}</div>` : "<p>ยังไม่มีงาน</p>"; }
+  else {
+    const m = byId(id); if(!m) return; title = m.name;
+    const head = `<p class="sub">${esc(m.role)} · ${PROVIDERS[m.provider]?.name} · ${esc(modelOf(m))}${hasKey(m.provider)?"":" · <span class='err'>ยังไม่มีคีย์</span>"}</p>`;
+    if(j && id === j.leadId){ text = j.final?.text || ""; html = head + (j.final ? `<h3>ผลสรุป</h3><div class="body">${j.final.status==="done" ? md(text) : esc(j.final.text||"กำลังทำ…")}</div>` : "<p>กำลังวางแผน…</p>"); }
+    else if(j && j.results?.[id]){ const r = j.results[id]; text = r.text || ""; html = head + `<h3>งานที่ได้รับ</h3><div class="bubble">${esc(r.task)}</div><h3>ผลงาน</h3><div class="body">${r.status==="done" ? md(text) : esc(r.text||"กำลังทำ…")}</div>`; }
+    else html = head + "<p>งานนี้ยังไม่ได้รับมอบหมาย</p>";
+  }
+  $("viewerBody").innerHTML = `<h2>${esc(title)}</h2>${html}`; $("viewer").dataset.text = text; $("viewer").classList.add("on");
+}
+
+// ================= settings =================
+function openSettings(){
+  $("keyForm").innerHTML = Object.entries(PROVIDERS).filter(([p]) => p !== "builtin" && p !== "gptimage").map(([p, v]) =>
+    `<div class="field"><label>${v.name} <span>(${v.maker})</span> · <a href="${v.keyUrl}" target="_blank" rel="noopener">ขอคีย์ ↗</a></label><input type="password" id="k_${p}" value="${esc(cfg.keys[p]||"")}" placeholder="API key" autocomplete="off"></div>`).join("");
+  renderTeamForm(cfg.team.map(m => ({...m})));
+  $("ownerName").value = cfg.owner; $("ctx").value = cfg.ctx || DEFAULT_CTX;
+  $("settings").classList.add("on");
+}
+let draftTeam = [];
+function renderTeamForm(team){
+  draftTeam = team;
+  $("teamForm").innerHTML = team.map((m, i) => `<div class="mrow" data-i="${i}">
+    <input type="color" value="${m.color}" data-f="color"><input value="${esc(m.name)}" data-f="name" placeholder="ชื่อ">
+    <input class="r" value="${esc(m.role)}" data-f="role" placeholder="หน้าที่"><select class="p" data-f="provider">${Object.entries(PROVIDERS).map(([p,v]) => `<option value="${p}" ${m.provider===p?"selected":""}>${v.name}</option>`).join("")}</select>
+    <input class="mm" value="${esc(m.model||"")}" data-f="model" placeholder="${m.provider==="builtin"?"—":PROVIDERS[m.provider]?.model}" ${m.provider==="builtin"?"disabled":""}><button class="del" data-del="${i}" title="ลบ">✕</button></div>`).join("");
+  $("leadSel").innerHTML = team.map(m => `<option value="${m.id}" ${m.id===cfg.leadId?"selected":""}>${esc(m.name)}</option>`).join("");
+}
+function readTeamForm(){
+  document.querySelectorAll("#teamForm .mrow").forEach(row => { const m = draftTeam[+row.dataset.i];
+    row.querySelectorAll("[data-f]").forEach(inp => m[inp.dataset.f] = inp.value.trim()); });
+  return draftTeam;
+}
+$("teamForm").addEventListener("click", e => { const d = e.target.dataset.del; if(d !== undefined){ const t = readTeamForm(); if(t.length <= 1) return toast("ต้องมีอย่างน้อย 1 คน"); t.splice(+d, 1); renderTeamForm(t); } });
+$("teamForm").addEventListener("change", e => { if(e.target.dataset.f === "provider"){ const t = readTeamForm(); t[+e.target.closest(".mrow").dataset.i].model = ""; renderTeamForm(t); } });
+$("addMember").onclick = () => { const t = readTeamForm(); const colors = ["#f6c945","#ff8fb1","#5ee0d6","#c39bff","#8fd16a"];
+  t.push({ id:"m"+Date.now().toString(36), name:"บอตใหม่", role:"ผู้ช่วย", provider:"groq", color:colors[t.length % colors.length], model:"" }); renderTeamForm(t); };
+$("saveSettings").onclick = () => {
+  Object.keys(PROVIDERS).filter(p => p !== "builtin" && p !== "gptimage").forEach(p => cfg.keys[p] = $("k_"+p).value.trim());
+  cfg.team = readTeamForm().map(m => ({ ...m, name: m.name || "บอต", role: m.role || "ผู้ช่วย" }));
+  cfg.leadId = $("leadSel").value; cfg.owner = $("ownerName").value.trim() || "บอส"; cfg.ctx = $("ctx").value.trim() || DEFAULT_CTX;
+  Object.keys(cfg.pos).forEach(id => { if(id !== "owner" && !byId(id)) delete cfg.pos[id]; });
+  save(); $("settings").classList.remove("on"); syncLiveFromJob(); renderAll(); toast("บันทึกแล้ว");
+};
+$("closeSettings").onclick = () => $("settings").classList.remove("on");
+$("exportBtn").onclick = async () => { const data = JSON.stringify({jobs}, null, 2);
+  try{ const dl = window.claude?.use ? await window.claude.use("downloads") : null;
+    if(dl){ await dl.save({ filename:"bothub-team-jobs.json", data }); return; } }catch(e){ return toast("ยกเลิกการบันทึก"); }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], {type:"application/json"})); a.download = "bothub-team-jobs.json"; a.click(); };
+
+// ================= wiring =================
+function setView(v){
+  view = v; store.set("view", v);
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  $("flow").style.display = v === "flow" ? "block" : "none"; $("orbit").style.display = v === "orbit" ? "block" : "none";
+  $("resetLayout").style.display = v === "flow" ? "" : "none";
+  if(v === "orbit") renderOrbit(); else { cancelAnimationFrame(orbitRAF); renderFlow(); }
+}
+function renderAll(){ renderJobSel(); renderFeed(); if(view === "orbit") renderOrbit(); else renderFlow(); }
+function toast(s){ const t = $("toast"); t.textContent = s; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2200); }
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setView(b.dataset.view));
+$("resetLayout").onclick = () => { cfg.pos = {}; save(); renderFlow(); };
+$("openSettings").onclick = openSettings;
+$("themeBtn").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "light" ? "dark" : "light"; store.set("theme", r.dataset.theme); };
+$("newJob").onclick = () => { currentJob = null; save(); resetLive(); renderAll(); $("input").focus(); };
+$("jobSel").onchange = e => { currentJob = e.target.value || null; save(); syncLiveFromJob(); renderAll(); };
+$("feed").onclick = e => {
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.q){ $("input").value = b.dataset.q; send(); }
+  if(b.hasAttribute("data-copyfinal")) copy(curJob()?.final?.text);
+  if(b.hasAttribute("data-resume")){ const j = curJob(); if(j) driveJob(j); }
+  if(b.dataset.dl !== undefined) downloadMade(+b.dataset.dl, b.dataset.fmt);
+  if(b.dataset.goto !== undefined) document.getElementById("made"+b.dataset.goto)?.scrollIntoView({behavior:"smooth", block:"center"});
+  if(b.dataset.big !== undefined){ const it = lastMade[+b.dataset.big]; if(!it) return;
+    $("viewerBody").innerHTML = it.type === "img" ? `<img class="bigimg" src="${esc(it.code)}" alt="">` : it.type === "svg" ? `<img class="bigimg" src="${svgData(it.code)}" alt="">` : `<iframe class="bigframe" sandbox="allow-scripts allow-forms" srcdoc="${esc(it.code)}"></iframe>`;
+    $("viewer").dataset.text = it.code; $("viewer").classList.add("on"); }
+};
+$("viewerClose").onclick = () => $("viewer").classList.remove("on");
+$("viewerCopy").onclick = () => copy($("viewer").dataset.text);
+function copy(t){ if(!t) return toast("ยังไม่มีข้อความ"); navigator.clipboard?.writeText(t).then(() => toast("คัดลอกแล้ว"), () => toast("คัดลอกไม่ได้")); }
+const input = $("input");
+function autosize(){ input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; }
+function send(){ if(busy) return toast("ทีมกำลังทำงานอยู่ รอสักครู่"); const v = input.value; input.value = ""; autosize(); runJob(v); }
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); } });
+$("sendBtn").onclick = send;
+window.addEventListener("resize", () => { if(view === "orbit") renderOrbit(); });
+
+// ================= init =================
+const th = store.get("theme", null); if(th) document.documentElement.dataset.theme = th;
+// jobs interrupted by closing the page: mark unfinished parts
+jobs.forEach(j => { if(j.final?.status === "loading" || !j.final){ if(j.stage !== "done"){ j.final = { status:"error", text:"งานถูกหยุดกลางคัน (ปิดหน้าไปก่อน)" }; j.stage = "done"; } }
+  Object.values(j.results||{}).forEach(r => { if(r.status === "loading"){ r.status = "error"; r.text = "งานถูกหยุดกลางคัน"; } }); });
+if(currentJob && !curJob()) currentJob = null;
+if(!cfg.v3){ if(!cfg.team.some(m => m.provider === "gptimage")) cfg.team.push({ ...DEFAULT_TEAM.find(m => m.id === "photo1") }); cfg.v3 = true; }
+if(!cfg.v2){ cfg.team.forEach(m => { if(m.provider !== "gptimage" && !(cfg.keys[keyFor(m.provider)]||"").trim()) m.provider = "builtin"; }); cfg.v2 = true; }
+save();
+syncLiveFromJob(); setView(view); renderJobSel(); renderFeed();
+(async () => {
+  try{ sampler = window.claude?.use ? await window.claude.use("sample") : null; }catch(e){ sampler = null; }
+  // opened as a file on the computer: "Claude ในตัว" is not available, so switch those bots to ChatGPT
+  if(!sampler && cfg.team.some(m => m.provider === "builtin")){
+    cfg.team.forEach(m => { if(m.provider === "builtin"){ m.provider = "gpt"; m.model = ""; } });
+    save(); toast("เปิดจากไฟล์บนคอม: ตั้งให้ทุกบอตใช้ ChatGPT แล้ว ใส่คีย์ OpenAI ได้เลย");
+  }
+  syncLiveFromJob(); renderAll();
+  if(!Object.keys(PROVIDERS).some(hasKey)) openSettings();
+})();
+</script>
+</body>
+</html>
